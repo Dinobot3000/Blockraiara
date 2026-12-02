@@ -16,15 +16,15 @@ button:disabled{opacity:.4}
 #ctl button{pointer-events:auto;width:54px;height:54px;font-size:24px;opacity:.8;padding:0}
 #lg{pointer-events:auto;display:flex;gap:4px;touch-action:none;padding:6px;margin:-6px}#lg button{pointer-events:none;width:68px;height:68px}#rg{display:grid;grid-template-columns:repeat(3,54px);gap:6px}#rg #j{grid-column:span 2;width:114px}#ctl button{-webkit-touch-callout:none}
 #craft{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vw,420px);max-height:66vh;overflow:auto;background:rgba(20,24,36,.96);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:12px;font-size:14px}
-#craft[hidden]{display:none}
+#craft[hidden],#help[hidden],#tut[hidden]{display:none}#help,#tut{position:fixed;background:rgba(20,24,36,.96);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:12px;font-size:14px}#help{top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vw,420px);max-height:70vh;overflow:auto;line-height:1.7}#tut{top:calc(env(safe-area-inset-top,0px) + 90px);left:50%;transform:translateX(-50%);width:min(92vw,440px);pointer-events:none;display:flex;gap:10px;align-items:center}#tut button{pointer-events:auto;white-space:nowrap;font-size:13px}.row.on{background:rgba(255,210,58,.18)}kbd{background:#333;border-radius:4px;padding:0 5px;border:1px solid #666}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.15)}
 .row small{display:block;opacity:.7}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);transform:translateX(-50%);background:rgba(0,0,0,.7);padding:8px 14px;border-radius:10px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center;font-size:14px}
 </style></head><body>
 <canvas id="cv"></canvas>
-<div id="top"><span id="hp"></span><span class="sp"></span><span id="clk"></span><button id="bmode">Tippen: ⛏️</button><button id="bcraft">🔨</button><button id="bnew">⟳</button></div>
+<div id="top"><span id="hp"></span><span class="sp"></span><span id="clk"></span><button id="bmode">Tippen: ⛏️</button><button id="bcraft">🔨</button><button id="bnew">⟳</button><button id="bhelp">?</button></div>
 <div id="hot"></div>
-<div id="craft" hidden></div>
+<div id="craft" hidden></div><div id="tut" hidden><div id="tt"></div><button id="tskip">Überspringen</button></div><div id="help" hidden><b>Tastatur</b><br><kbd>A</kbd> <kbd>D</kbd> oder <kbd>←</kbd> <kbd>→</kbd> laufen<br><kbd>W</kbd> <kbd>↑</kbd> <kbd>Leertaste</kbd> springen (in der Luft nochmal = Doppelsprung)<br><kbd>F</kbd> abbauen (vor dir) · <kbd>S</kbd> <kbd>↓</kbd> nach unten graben<br><kbd>J</kbd> Schwert · <kbd>K</kbd> Bogen<br><kbd>G</kbd> Block setzen · <kbd>1</kbd>–<kbd>6</kbd> / <kbd>Q</kbd> / Mausrad Block wählen<br><kbd>E</kbd> Herstellen (↑ ↓ wählen, <kbd>Enter</kbd> baut)<br><kbd>H</kbd> / <kbd>?</kbd> Hilfe · <kbd>Esc</kbd> schließen<br><b>Maus:</b> Linksklick abbauen/angreifen, Rechtsklick setzen<br><b>Handy:</b> ◀▶ Daumen schieben, ⚔️ 🏹 ⛏️ ⬇ ⤒ rechts<br><button id="htut">Tutorial neu starten</button> <button id="hclose">Schließen</button></div>
 <div id="toast"></div>
 <div id="ctl"><div id="lg"><button id="l">◀</button><button id="r">▶</button></div><span class="sp"></span><div id="rg"><button id="bd">⬇</button><button id="bm">⛏️</button><button id="ba">⚔️</button><button id="bb">🏹</button><button id="j">⤒</button></div></div>
 <script>
@@ -101,6 +101,19 @@ function dig(tx,ty){const t=get(tx,ty);if(!t||t==12||t==13){mine.p=0;return}
  if(mine.tx!=tx||mine.ty!=ty)mine={tx,ty,p:0};
  mine.p+=(1.6+.9*S.pk)/60;
  if(mine.p>=d[2]){set(tx,ty,0);inv[d[4]]=(inv[d[4]]||0)+1;mine.p=0;burst(tx,ty,t);renderHot()}}
+let tut=-1,tutX=0,tutJ=0,cc=-1;
+const TS=[
+['Willkommen in Blockwelt! Laufe mit ◀ ▶ (Daumen schieben) oder A / D.',()=>Math.abs(P.x-tutX)>100],
+['Springe mit ⤒ oder W / Leertaste. Länger halten = höher, in der Luft nochmal drücken = Doppelsprung.',()=>tutJ>=1],
+['Sammle 3 Holz: geh zu einem Baum und halte ⛏️ (Taste F) oder halte Finger/Maus direkt auf den Block. ⬇ (Taste S) gräbt nach unten.',()=>(inv[4]||0)>=3||(inv[10]||0)>=5||S.pk>=1],
+['Öffne das Menü 🔨 (Taste E) und stelle Planken und eine Holzspitzhacke her. Im Menü: ↑ ↓ wählen, Enter baut.',()=>S.pk>=1],
+['Mit der Spitzhacke baust du Stein ab – hol dir 5 Stück! Erze liegen tiefer und brauchen bessere Spitzhacken.',()=>(inv[3]||0)>=5],
+['Nachts kommen Zombies! Stelle ein Holzschwert her und schlage mit ⚔️ (Taste J) zu. Später: Bogen 🏹 (Taste K).',()=>S.sw>=1],
+['Blöcke setzt du mit 🧱 (Taste G, Maus: Rechtsklick), Fackeln leuchten in Höhlen. Sammle 🪙 auf den Himmelsinseln. Ziel: Diamantrüstung! Hilfe: ? / H.',()=>false]];
+function tutSet(n){tut=n;try{localStorage.setItem('blockwelt_tut',n<0?'done':n)}catch(e){}tutShow()}
+function tutShow(){const b=$('tut');if(tut<0||tut>=TS.length){b.hidden=true;return}b.hidden=false;if(tut==0)tutX=P.x;$('tt').innerHTML='<b>Tutorial '+(tut+1)+'/'+TS.length+'</b><br>'+TS[tut][0];$('tskip').textContent=tut==TS.length-1?'Fertig':'Überspringen'}
+function cycleHot(d){const ids=[2,3,4,5,10,11].filter(i=>inv[i]>0);if(!ids.length)return;sel=ids[(ids.indexOf(sel)+d+ids.length)%ids.length];renderHot()}
+function placeKey(){if(cool>0||!(inv[sel]>0))return;const cx=Math.floor((P.x+5)/T),fy=Math.floor((P.y+27)/T);let c=[[cx+P.face,fy],[cx+P.face,fy-1],[cx+P.face,fy+1],[cx+P.face*2,fy]];c=c.find(a=>get(a[0],a[1])==0&&a[0]>=0&&a[0]<W&&a[1]>=0&&a[1]<H&&(get(a[0]-1,a[1])||get(a[0]+1,a[1])||get(a[0],a[1]-1)||get(a[0],a[1]+1))&&(sel==11||!(a[0]*T<P.x+10&&a[0]*T+T>P.x&&a[1]*T<P.y+28&&a[1]*T+T>P.y)));if(!c)return;set(c[0],c[1],sel);inv[sel]--;cool=5;renderHot()}
 let bcool=0;const Ar=[],Pt=[];
 function hurtZ(z,d,dir){z.hp-=d;z.kx=dir*4.5;z.vy=-3;z.fl=8;z.pk=1}
 function loot(z){S.coins=(S.coins||0)+1;if(Math.random()<.5)inv[14]=(inv[14]||0)+2;burst(Math.floor(z.x/T),Math.floor(z.y/T),8);updHp()}
@@ -120,11 +133,11 @@ function updHp(){$('hp').textContent='❤️ '+Math.max(0,hp)+'  🪙 '+(S.coins
 function step(){
  frame++;time=(time+1/(60*DAY))%1;
  const m=(keys.r?1:0)-(keys.l?1:0);if(m)P.face=m;P.run=P.run||0;P.run+=(m*2.1-P.run)*(m?(P.g?.3:.2):(P.g?.3:.05));if(!m&&Math.abs(P.run)<.1)P.run=0;P.vx=P.run+P.kx;P.kx*=.85;
- P.coy=P.g?7:(P.coy||0)-1;if(keys.j&&!P.jh)P.buf=7;P.jh=!!keys.j;if(P.buf>0)P.buf--;if(P.g)P.air2=1;if(P.buf>0&&P.coy>0){P.vy=-7;P.buf=0;P.coy=0;P.jumping=1}else if(P.buf>0&&P.air2&&!P.g){P.vy=-6.2;P.buf=0;P.air2=0;P.jumping=1}if(!keys.j&&P.jumping&&P.vy<-2.5)P.vy=-2.5;if(P.vy>0)P.jumping=0;
+ P.coy=P.g?7:(P.coy||0)-1;if(keys.j&&!P.jh)P.buf=7;P.jh=!!keys.j;if(P.buf>0)P.buf--;if(P.g)P.air2=1;if(P.buf>0&&P.coy>0){P.vy=-7;P.buf=0;P.coy=0;P.jumping=1}else if(P.buf>0&&P.air2&&!P.g){P.vy=-6.2;P.buf=0;P.air2=0;P.jumping=1}if(!keys.j&&P.jumping&&P.vy<-2.5)P.vy=-2.5;if(P.vy>0)P.jumping=0;if(P.jumping&&!P.pj)tutJ++;P.pj=!!P.jumping;
  phys(P,10,28);if(P.hx)P.run=0;{const cx=P.x+5,cy=P.y+14;for(let ty=(cy/T|0)-1;ty<=(cy/T|0)+1;ty++)for(let tx=(cx/T|0)-1;tx<=(cx/T|0)+1;tx++)if(get(tx,ty)==13&&Math.hypot(tx*T+8-cx,ty*T+8-cy)<14){set(tx,ty,0);S.coins=(S.coins||0)+1;if(hp<10)hp++;updHp()}}
  if(cool>0)cool--;if(acool>0)acool--;if(hurt>0)hurt--;for(let i=Pt.length-1;i>=0;i--){const q=Pt[i];q.x+=q.vx;q.y+=q.vy;q.vy+=.25;if(--q.l<=0)Pt.splice(i,1)}
  if(ptr.down)act();else if(keys.bm||keys.bd){const cx=Math.floor((P.x+5)/T),fy=Math.floor((P.y+14)/T);let c=keys.bd?[[cx,Math.floor((P.y+29)/T)]]:[[cx+P.face,fy],[cx+P.face,fy-1],[cx+P.face,fy+1]];c=c.find(a=>{const v=get(a[0],a[1]);return v&&v!=12&&v!=13});if(c)dig(c[0],c[1]);else mine.p=0}else mine.p=Math.max(0,mine.p-.05);
- if(keys.ba&&acool<=0)swing();if(keys.bb&&bcool<=0)shoot();if(bcool>0)bcool--;if(P.swing>0)P.swing--;stepArrows();
+ if(keys.ba&&acool<=0)swing();if(keys.bb&&bcool<=0)shoot();if(bcool>0)bcool--;if(P.swing>0)P.swing--;stepArrows();if(tut>=0&&frame%15==0&&TS[tut][1]()){tutSet(tut+1);toast('✓ Geschafft!')}
  if(frame%300==0&&hp<10){hp++;updHp()}
  if(frame%120==0)spawn();
  if(frame%60==0)$('clk').textContent=nf()<.5?'☀️':'🌙';
@@ -160,10 +173,10 @@ function draw(){
   dc.globalCompositeOperation='destination-out';hole(P.x+5,P.y+10,9*T);for(const l of lights)hole(l[0],l[1],6*T);ctx.drawImage(dk,0,0)}}
 // UI
 function renderHot(){const ids=[2,3,4,5,10,11].filter(i=>inv[i]>0);if(!ids.includes(sel)&&ids.length)sel=ids[0];
- $('hot').innerHTML=ids.map(i=>`<button data-i="${i}" class="${i==sel?'on':''}"><img src="${IMG[i]}">${inv[i]}</button>`).join('')}
+ $('hot').innerHTML=ids.map((i,n)=>`<button data-i="${i}" class="${i==sel?'on':''}"><img src="${IMG[i]}">${inv[i]}<sup style="opacity:.6;font-size:9px">${n+1}</sup></button>`).join('')}
 function renderCraft(){let h='<b>Rucksack:</b> '+[4,10,3,6,7,8,9,14].map(i=>TD[i][0]+' '+(inv[i]||0)).join(' · ')+'<div style="margin:6px 0;opacity:.7;font-size:12px">Ziel: Diamantrüstung herstellen 💎</div>';
  R.forEach((r,i)=>{const own=r.k&&S[r.k]>=r.v,ok=!own&&Object.entries(r.c).every(([id,n])=>(inv[id]||0)>=n);
-  h+=`<div class="row"><div>${r.n}<small>${Object.entries(r.c).map(([id,n])=>n+' '+TD[id][0]).join(', ')}</small></div><button data-i="${i}" ${ok?'':'disabled'}>${own?'✓':'Bauen'}</button></div>`});
+  h+=`<div class="row${i==cc?' on':''}"><div>${r.n}<small>${Object.entries(r.c).map(([id,n])=>n+' '+TD[id][0]).join(', ')}</small></div><button data-i="${i}" ${ok?'':'disabled'}>${own?'✓':'Bauen'}</button></div>`});
  $('craft').innerHTML=h}
 $('hot').onclick=e=>{const b=e.target.closest('button');if(b){sel=+b.dataset.i;renderHot()}};
 $('craft').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const r=R[+b.dataset.i];
@@ -183,14 +196,26 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 {const lg=$('lg'),f=e=>{const r=lg.getBoundingClientRect(),l=e.clientX-r.left<r.width/2;keys.l=l;keys.r=!l};lg.addEventListener('pointerdown',e=>{lg.setPointerCapture(e.pointerId);f(e);e.preventDefault()});lg.addEventListener('pointermove',e=>{if(lg.hasPointerCapture(e.pointerId))f(e)});['pointerup','pointercancel'].forEach(t=>lg.addEventListener(t,()=>{keys.l=keys.r=0}))}
 for(const id of ['j','bm','bd','ba','bb']){const b=$(id);b.addEventListener('pointerdown',e=>{keys[id]=1;e.preventDefault()});['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>keys[id]=0))}
 const km={a:'l',arrowleft:'l',d:'r',arrowright:'r',w:'j',arrowup:'j',' ':'j',s:'bd',arrowdown:'bd',f:'bm',j:'ba',k:'bb'};
-addEventListener('keydown',e=>{const k=km[e.key.toLowerCase()];if(k){keys[k]=1;e.preventDefault()}if(e.key=='e')$('bcraft').onclick()});
+addEventListener('keydown',e=>{const K=e.key.toLowerCase();
+ if(K=='escape'){$('craft').hidden=true;$('help').hidden=true;return}
+ if(K=='e'||K=='c'){$('bcraft').onclick();return}
+ if(K=='?'||K=='h'){$('help').hidden=!$('help').hidden;return}
+ if(!$('craft').hidden){const n=R.length;if(K=='arrowup'||K=='w'){cc=cc<=0?n-1:cc-1}else if(K=='arrowdown'||K=='s'){cc=(cc+1)%n}else if(K=='enter'||K==' '){const b=$('craft').querySelector('button[data-i="'+cc+'"]');if(b&&!b.disabled)b.click()}else return;renderCraft();const o=$('craft').querySelector('.on');if(o)o.scrollIntoView({block:'nearest'});e.preventDefault();return}
+ if(K.length==1&&K>='1'&&K<='6'){const ids=[2,3,4,5,10,11].filter(i=>inv[i]>0);if(ids[+K-1]){sel=ids[+K-1];renderHot()}return}
+ if(K=='q'){cycleHot(1);return}
+ if(K=='g'){placeKey();return}
+ const k=km[K];if(k){keys[k]=1;e.preventDefault()}});
 addEventListener('keyup',e=>{const k=km[e.key.toLowerCase()];if(k)keys[k]=0});
 function rs(){cv.width=dk.width=innerWidth;cv.height=dk.height=innerHeight;sc=Math.max(1.5,Math.min(3,innerWidth/288))}
 addEventListener('resize',rs);rs();
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 setInterval(save,8000);
 // Start
-if(load()){renderHot();updHp();toast('Spielstand geladen')}else{newGame();toast('◀▶ Daumen schieben · ⚔️ Schwert · 🏹 Bogen (im Menü 🔨 herstellen) · ⛏️ abbauen')}
+if(load()){renderHot();updHp();toast('Spielstand geladen')}else{newGame();toast('Willkommen! Taste H oder ? = Hilfe')}
+$('bhelp').onclick=()=>$('help').hidden=!$('help').hidden;$('hclose').onclick=()=>$('help').hidden=true;$('htut').onclick=()=>{$('help').hidden=true;tutSet(0)};$('tskip').onclick=()=>tutSet(-1);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.blur()});
+addEventListener('blur',()=>{keys={}});addEventListener('wheel',e=>cycleHot(e.deltaY>0?1:-1),{passive:true});
+{let v=null;try{v=localStorage.getItem('blockwelt_tut')}catch(e){}tut=v=='done'?-1:v===null?0:+v;tutShow()}
 let last=performance.now(),acc=0;
 function loop(ts){acc+=Math.min(ts-last,100);last=ts;while(acc>=16.67){step();acc-=16.67}draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
